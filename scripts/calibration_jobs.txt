@@ -1,0 +1,13 @@
+scripts/run_single_task.py --task fetch_pickplace --steps 1000000 --eval-every 20000 --seed 0
+scripts/run_single_task.py --task fetch_push --steps 500000 --eval-every 10000 --seed 0
+scripts/run_single_task.py --task fetch_push --steps 500000 --eval-every 10000 --seed 1
+scripts/run_sb3_baseline.py --task fetch_push --steps 500000 --eval-every 10000 --seed 0
+scripts/run_single_task.py --task fetch_push_wide --steps 500000 --eval-every 10000 --seed 0
+scripts/run_single_task.py --task fetch_push_wide --steps 500000 --eval-every 10000 --seed 1
+scripts/run_single_task.py --task fetch_reach_tight --steps 30000 --eval-every 2500 --seed 0
+scripts/run_single_task.py --task fetch_reach_tight --steps 30000 --eval-every 2500 --seed 1
+scripts/run_single_task.py --task fetch_reach_tight --steps 30000 --eval-every 2500 --seed 2
+scripts/run_single_task.py --task fetch_reach --steps 20000 --eval-every 2500 --seed 0
+scripts/run_single_task.py --task fetch_reach --steps 20000 --eval-every 2500 --seed 1
+scripts/run_single_task.py --task fetch_reach --steps 20000 --eval-every 2500 --seed 2
+scripts/run_sb3_baseline.py --task fetch_reach --steps 20000 --eval-every 2500 --seed 0

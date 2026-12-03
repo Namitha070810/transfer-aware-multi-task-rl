@@ -1,0 +1,4 @@
+name: difficulty
+estimator: none
+params: {temperature: 0.25, epsilon: 0.1}
+label: difficulty

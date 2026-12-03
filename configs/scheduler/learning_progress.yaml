@@ -1,0 +1,4 @@
+name: learning_progress
+estimator: none
+params: {temperature: 0.25, epsilon: 0.1}
+label: learning_progress

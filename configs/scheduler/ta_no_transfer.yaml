@@ -1,0 +1,7 @@
+# Ablation of the transfer-aware scheduler: no transfer term (gamma = delta = 0): difficulty + learning progress only
+name: transfer_aware
+estimator: online
+ema: 0.3
+static_matrix: results/transfer/matrix.npy
+params: {alpha: 1.0, beta: 1.0, gamma: 0.0, delta: 0.0, temperature: 0.25, epsilon: 0.1, min_count: 3, scale: 0.02}
+label: ta_no_transfer

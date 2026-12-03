@@ -1,0 +1,10 @@
+[tool.ruff]
+line-length = 110
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+filterwarnings = ["ignore"]
+markers = ["slow: end-to-end tests that run real training for a few thousand steps"]
+
+[tool.ruff.lint]
+ignore = ["SIM115", "C408", "ISC004", "RUF046", "PLW1510", "BLE001"]

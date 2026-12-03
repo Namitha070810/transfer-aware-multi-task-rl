@@ -1,0 +1,7 @@
+# Ablation of the transfer-aware scheduler: benefit term only (delta = 0)
+name: transfer_aware
+estimator: online
+ema: 0.3
+static_matrix: results/transfer/matrix.npy
+params: {alpha: 1.0, beta: 1.0, gamma: 1.0, delta: 0.0, temperature: 0.25, epsilon: 0.1, min_count: 3, scale: 0.02}
+label: ta_benefit_only

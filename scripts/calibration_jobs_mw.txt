@@ -1,0 +1,13 @@
+# Meta-World calibration: 6 tasks x 2 seeds, 200k steps, eval every 20k with 10 episodes
+scripts/run_single_task.py --task mw_reach --steps 200000 --eval-every 20000 --eval-episodes 10 --seed 0
+scripts/run_single_task.py --task mw_reach --steps 200000 --eval-every 20000 --eval-episodes 10 --seed 1
+scripts/run_single_task.py --task mw_push --steps 200000 --eval-every 20000 --eval-episodes 10 --seed 0
+scripts/run_single_task.py --task mw_push --steps 200000 --eval-every 20000 --eval-episodes 10 --seed 1
+scripts/run_single_task.py --task mw_pick-place --steps 200000 --eval-every 20000 --eval-episodes 10 --seed 0
+scripts/run_single_task.py --task mw_pick-place --steps 200000 --eval-every 20000 --eval-episodes 10 --seed 1
+scripts/run_single_task.py --task mw_door-open --steps 200000 --eval-every 20000 --eval-episodes 10 --seed 0
+scripts/run_single_task.py --task mw_door-open --steps 200000 --eval-every 20000 --eval-episodes 10 --seed 1
+scripts/run_single_task.py --task mw_drawer-close --steps 200000 --eval-every 20000 --eval-episodes 10 --seed 0
+scripts/run_single_task.py --task mw_drawer-close --steps 200000 --eval-every 20000 --eval-episodes 10 --seed 1
+scripts/run_single_task.py --task mw_button-press-topdown --steps 200000 --eval-every 20000 --eval-episodes 10 --seed 0
+scripts/run_single_task.py --task mw_button-press-topdown --steps 200000 --eval-every 20000 --eval-episodes 10 --seed 1

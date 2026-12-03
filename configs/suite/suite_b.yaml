@@ -1,0 +1,3 @@
+# Secondary Meta-World suite. No calibration yet, so priors are uninformative (0.5).
+tasks: [mw_reach, mw_push, mw_pick-place, mw_door-open, mw_drawer-close, mw_button-press-topdown]
+difficulty_prior: {}

@@ -1,0 +1,3 @@
+# Working Fetch suite (PickAndPlace deferred, D15). Priors = 1 - final success at budget (M3 calibration).
+tasks: [fetch_reach, fetch_reach_tight, fetch_push, fetch_push_wide]
+difficulty_prior: {fetch_reach: 0.0, fetch_reach_tight: 0.10, fetch_push: 0.31, fetch_push_wide: 0.27}

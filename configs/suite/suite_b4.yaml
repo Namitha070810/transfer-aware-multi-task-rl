@@ -1,0 +1,5 @@
+# Meta-World working suite chosen from the M3 calibration (200k steps, 2 seeds): the four tasks that learn,
+# at different speeds. Push and Pick-place (0-2% success at 200k) are excluded.
+# Prior = median steps to 90% success / 200k: drawer-close 20k, door-open 60k, reach 60k, button-press 140k.
+tasks: [mw_drawer-close, mw_door-open, mw_reach, mw_button-press-topdown]
+difficulty_prior: {mw_drawer-close: 0.10, mw_door-open: 0.30, mw_reach: 0.30, mw_button-press-topdown: 0.70}

@@ -1,0 +1,11 @@
+# Defaults mirror SACConfig in src/agents/sac.py (obs_dim / n_tasks are set from the task suite)
+hidden: 256
+lr: 3.0e-4
+gamma: 0.98
+tau: 0.05
+init_alpha: 1.0
+target_entropy: null   # null -> -act_dim
+clip_obs: 5.0
+batch_size: 256
+buffer_episodes: 20000   # per task
+her_prob: 0.8            # Fetch sparse tasks only; 0 for dense / Meta-World

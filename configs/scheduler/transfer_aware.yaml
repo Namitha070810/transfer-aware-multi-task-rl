@@ -1,0 +1,7 @@
+# Proposed method with the ONLINE transfer estimate (C5).
+name: transfer_aware
+estimator: online          # none | online | static
+ema: 0.3
+static_matrix: results/transfer/matrix.npy
+params: {alpha: 1.0, beta: 1.0, gamma: 1.0, delta: 1.0, temperature: 0.25, epsilon: 0.1, min_count: 3, scale: 0.02}
+label: transfer_aware

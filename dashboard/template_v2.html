@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transfer-Aware RL Dashboard</title>
+<style>
+:root{--bg:#f6f7f9;--card:#ffffff;--fg:#1d2330;--muted:#5b6475;--line:#dde1e8;--accent:#2f6fdb;--good:#1f9d55;--bad:#d64545;--warn:#c98a00}
+@media (prefers-color-scheme:dark){:root{--bg:#12151c;--card:#1b2029;--fg:#e6e9ef;--muted:#9aa3b5;--line:#2c3340;--accent:#6aa3ff;--good:#43c477;--bad:#ff7a7a;--warn:#e0b045}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+header{padding:18px 24px 6px}
+h1{margin:0;font-size:20px} .sub{color:var(--muted);margin-top:2px}
+nav{display:flex;flex-wrap:wrap;gap:4px;padding:8px 24px;position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);z-index:5}
+nav button{border:1px solid var(--line);background:var(--card);color:var(--fg);padding:6px 12px;border-radius:6px;cursor:pointer;font:inherit}
+nav button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+main{padding:16px 24px 48px;max-width:1280px;margin:0 auto}
+section{display:none} section.on{display:block}
+.grid{display:grid;gap:14px} .g2{grid-template-columns:repeat(auto-fit,minmax(460px,1fr))} .g4{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px}
+.card h3{margin:0 0 6px;font-size:14px} .muted{color:var(--muted)} .note{color:var(--muted);font-size:12.5px;margin-top:6px}
+.kpi{font-size:26px;font-weight:600} .kpi small{font-size:12px;font-weight:400;color:var(--muted)}
+.controls{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:10px}
+select,input[type=text]{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font:inherit}
+label{display:inline-flex;gap:4px;align-items:center;cursor:pointer}
+table{border-collapse:collapse;width:100%;font-size:12.5px} th,td{border-bottom:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600;position:sticky;top:0;background:var(--card)}
+.tablewrap{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:6px}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11.5px;border:1px solid var(--line)}
+.ok{color:var(--good)} .no{color:var(--bad)} .part{color:var(--warn)}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:12px}
+.gallery figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px}
+.gallery img{width:100%;border-radius:4px;background:#fff} .gallery figcaption{font-size:12px;color:var(--muted);margin-top:4px;}
+pre{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px;overflow:auto;font-size:12px}
+.plot{width:100%;min-height:360px}
+</style>
+</head>
+<body>
+<header><h1>Transfer-Aware Adaptive Deep RL for Multi-Task Robotic Control</h1></header>
+<nav id="nav"></nav>
+<main>
+<section id="overview"></section>
+<section id="calibration"></section>
+<section id="transfer"></section>
+<section id="replay"></section>
+<section id="final"></section>
+<section id="ablation"></section>
+<section id="hyp"></section>
+<section id="figures"></section>
+</main>
+<script src="assets/plotly.min.js"></script>
+<script>
+const D = /*DATA*/;
+const COL = {random:"#9aa0a6",uniform:"#1f77b4",difficulty:"#ff7f0e",learning_progress:"#2ca02c",transfer_aware:"#d62728",transfer_aware_static:"#9467bd"};
+const NICE = {learning_progress:"learning-progress",transfer_aware:"transfer-aware",difficulty:"hard-first"};
+const nice = s => NICE[s] || s;
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const f3 = x => (x===null||x===undefined||Number.isNaN(x)) ? "–" : (Math.abs(x)>=1000 ? Math.round(x).toLocaleString() : (+x).toFixed(3));
+function lay(extra){return Object.assign({paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)",font:{color:css("--fg"),size:12},
+  margin:{l:55,r:20,t:30,b:50},xaxis:{gridcolor:css("--line"),zerolinecolor:css("--line")},yaxis:{gridcolor:css("--line"),zerolinecolor:css("--line")},
+  legend:{orientation:"h",y:-0.25}},extra||{});}
+const cfg = {displaylogo:false,responsive:true,toImageButtonOptions:{format:"png",scale:2}};
+function table(rows, cols, opts){opts=opts||{};
+  let h="<div class='tablewrap'><table><thead><tr>"+cols.map(c=>"<th>"+(c.label||c.key)+"</th>").join("")+"</tr></thead><tbody>";
+  for(const r of rows){h+="<tr>"+cols.map(c=>{let v=r[c.key];let s=c.fmt?c.fmt(v,r):(typeof v==="number"?f3(v):(v??"–"));return "<td"+(c.cls&&c.cls(v,r)?" class='"+c.cls(v,r)+"'":"")+">"+s+"</td>"}).join("")+"</tr>"}
+  return h+"</tbody></table></div>";}
+function sel(id,opts,val){return "<select id='"+id+"'>"+opts.map(o=>"<option value='"+(o.v??o)+"'"+((o.v??o)===val?" selected":"")+">"+(o.t??o)+"</option>").join("")+"</select>";}
+const mean = a => a.reduce((x,y)=>x+y,0)/a.length;
+const std = a => {const m=mean(a);return Math.sqrt(mean(a.map(x=>(x-m)**2)));};
+
+/* ---------------- navigation ---------------- */
+const TABS=[["overview","Overview"],["calibration","Calibration"],["transfer","Transfer"],["replay","Replay modes"],["final","Final comparison"],["ablation","Ablations"],["hyp","Hypotheses & gates"],["figures","Figures"]];
+const built={};
+function show(id){document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id===id));
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.id===id));
+  if(!built[id]){built[id]=1;BUILD[id]();} window.dispatchEvent(new Event("resize")); location.hash=id;}
+$("nav").innerHTML=TABS.map(t=>"<button data-id='"+t[0]+"'>"+t[1]+"</button>").join("");
+$("nav").onclick=e=>{if(e.target.dataset.id)show(e.target.dataset.id)};
+
+const BUILD={};
+/* ---------------- overview ---------------- */
+BUILD.overview=function(){
+  const byS={};D.final_runs.forEach(r=>(byS[r.scheduler]=byS[r.scheduler]||[]).push(r.final_success));
+  const order=["transfer_aware","learning_progress","random","uniform","difficulty"];
+    let h="<div class='grid g4'>"+order.map(s=>"<div class='card'><h3 style='color:"+COL[s]+"'>"+nice(s)+"</h3><div class='kpi'>"+mean(byS[s]).toFixed(3)+" <small>± "+std(byS[s]).toFixed(3)+"</small></div><div class='muted'>final success, "+byS[s].length+" seeds</div></div>").join("")+"</div>";
+  h+="<div class='grid g2' style='margin-top:14px'><div class='card'><h3>Headline</h3><p>A shared task-conditioned SAC+HER agent was trained on Meta-World tasks with five task schedulers. The transfer-aware scheduler scored highest (0.542) but is statistically tied with learning-progress and random; ablations show the <b>learning-progress</b> term, not measured transfer, drives its performance. </p><p class='note'>"+D.n_runs_final+" final runs + "+D.n_runs_ablation+" ablation runs.</p></div>";
+  h+="<div class='card'><h3>What does hold up</h3><ul><li>Transfer between Fetch tasks is significant and <b>asymmetric</b> (Push → Reach −0.34, Push → Reach-tight −0.69).</li><li>Replay design matters more than the scheduler: mean success 0.345 (current-task replay) vs 0.518 (mixed).</li></ul></div></div>";
+  $("overview").innerHTML=h;};
+
+/* ---------------- calibration ---------------- */
+BUILD.calibration=function(){
+  const tasks=Object.keys(D.calibration);
+  $("calibration").innerHTML="<div class='card'><h3>Single-task calibration curves</h3><div class='controls'>Task "+sel("cal_task",tasks,"fetch_push")+"</div><div id='cal_plot' class='plot'></div><div class='note'>Thin lines = seeds. Custom SAC+HER vs Stable-Baselines3 where both exist. Fetch: 20 eval episodes; Meta-World: 10.</div></div><div class='card' style='margin-top:14px'><h3>Calibration table</h3>"+table(D.calibration_table,[{key:"task"},{key:"impl"},{key:"seeds"},{key:"steps_run"},{key:"steps_to_50%"},{key:"steps_to_90%"},{key:"final_success"},{key:"peak_success"},{key:"sps"},{key:"wall_min"}])+"</div>";
+  const draw=()=>{const t=$("cal_task").value,tr=[];const c=D.calibration[t];
+    for(const impl of Object.keys(c)){c[impl].forEach((r,i)=>tr.push({x:r.step.map(s=>s/1000),y:r.success,mode:"lines",name:impl+" seed "+r.seed,line:{color:impl==="custom"?"#1f77b4":"#ff7f0e",width:1.5},opacity:.8,showlegend:true}));}
+    Plotly.newPlot("cal_plot",tr,lay({xaxis:{title:"env steps (k)"},yaxis:{title:"eval success",range:[-0.02,1.02]}}),cfg);};
+  $("cal_task").onchange=draw;draw();};
+
+/* ---------------- transfer ---------------- */
+BUILD.transfer=function(){
+  $("transfer").innerHTML="<div class='controls'>Suite "+sel("tr_suite",[{v:"a4",t:"Fetch (A4)"},{v:"b4",t:"Meta-World (B4)"}],"a4")+"</div><div class='grid g2'><div class='card'><h3>T(i→j) heatmap</h3><div id='tr_heat' class='plot'></div><div class='note'>T = success-AUC gain of fine-tuning on j from a source-i agent vs training j from scratch (3 seeds). * = 95% CI excludes 0. Rows = source, columns = target.</div></div><div class='card'><h3>Per-pair effect with 95% CI</h3><div id='tr_bar' class='plot'></div></div></div><div class='grid g2' style='margin-top:14px'><div class='card'><h3>Gate G2 statistics (Fetch)</h3><div id='tr_g2'></div></div><div class='card'><h3>Online estimate vs offline matrix (hypothesis H3)</h3><div id='tr_h3'></div></div></div><div class='card' style='margin-top:14px'><h3>Pair table</h3><div id='tr_tab'></div></div>";
+  const draw=()=>{const k=$("tr_suite").value,S=D["transfer_"+k];const T=[...new Set(S.map(r=>r.source).concat(S.map(r=>r.target)))];
+    const short=t=>t.replace("fetch_","").replace("mw_","");const z=T.map(a=>T.map(b=>{const r=S.find(x=>x.source===a&&x.target===b);return r?r.T_mean:null}));
+    const txt=T.map(a=>T.map(b=>{const r=S.find(x=>x.source===a&&x.target===b);return r?f3(r.T_mean)+(r.significant?"*":""):"–"}));
+    Plotly.newPlot("tr_heat",[{type:"heatmap",z,x:T.map(short),y:T.map(short),text:txt,texttemplate:"%{text}",colorscale:"RdBu",zmid:0,zmin:-0.8,zmax:0.8,hoverongaps:false,xgap:2,ygap:2,colorbar:{thickness:12}}],lay({margin:{l:120,r:20,t:30,b:60},xaxis:{title:"target (fine-tuned)"},yaxis:{title:"source (pre-trained)",autorange:"reversed"}}),cfg);
+    const R=S.slice().sort((a,b)=>a.T_mean-b.T_mean);
+    Plotly.newPlot("tr_bar",[{type:"bar",orientation:"h",y:R.map(r=>short(r.source)+" → "+short(r.target)),x:R.map(r=>r.T_mean),error_x:{type:"data",symmetric:false,array:R.map(r=>r.ci_hi-r.T_mean),arrayminus:R.map(r=>r.T_mean-r.ci_lo)},marker:{color:R.map(r=>r.direction==="negative"?"#d62728":r.direction==="positive"?"#2ca02c":"#9aa0a6")}}],lay({margin:{l:170,r:20,t:20,b:50},xaxis:{title:"T (95% CI)"}}),cfg);
+    $("tr_tab").innerHTML=table(S.map(r=>({pair:short(r.source)+" → "+short(r.target),n:r.n_seeds,T:r.T_mean,lo:r.ci_lo,hi:r.ci_hi,dir:r.direction,jump:r.jumpstart_mean,fin:r.final_gain_mean})),[{key:"pair"},{key:"n"},{key:"T"},{key:"lo",label:"CI low"},{key:"hi",label:"CI high"},{key:"dir",label:"significant?",cls:v=>v==="positive"?"ok":v==="negative"?"no":""},{key:"jump",label:"jumpstart"},{key:"fin",label:"final gain"}]);
+    const g=D.g2[0];$("tr_g2").innerHTML=k==="a4"?table(Object.entries(g).map(([a,b])=>({stat:a,value:b})),[{key:"stat"},{key:"value"}])+"<div class='note'>Push sources reached only 7–14% success (200k steps), and Push-target cells are at the floor — so those cells carry no information.</div>"+table(D.quality,[{key:"task"},{key:"source_pretrain_steps",label:"pretrain steps"},{key:"source_final_success_mean",label:"source success"},{key:"scratch_auc",label:"scratch AUC"}]):"<div class='muted'>Gate G2 statistics were computed for the Fetch suite. On Meta-World: "+S.filter(r=>r.significant).length+" of "+S.length+" pairs significant; "+S.filter(r=>r.T_mean<0).length+" pairs negative; mean T = "+f3(mean(S.map(r=>r.T_mean)))+".</div>";
+    const H=k==="a4"?D.h3_a4:D.h3_b4;const hh=H.filter(r=>!/static/.test(r.run||r.scheduler||""));
+    $("tr_h3").innerHTML="<div class='kpi'>"+f3(mean(hh.map(r=>r.spearman_rho)))+" <small>mean Spearman ρ over "+hh.length+" runs ("+Math.round(100*hh.filter(r=>r.spearman_rho>0).length/hh.length)+"% positive)</small></div><div class='note'>"+(k==="a4"?"Pilot runs on Fetch (static-matrix runs excluded, they log the matrix itself). Supported.":"Final runs on Meta-World. Not supported: with 1 of 12 offline cells significant there is little structure to agree on.")+"</div>";};
+  $("tr_suite").onchange=draw;draw();};
+
+/* ---------------- replay ---------------- */
+BUILD.replay=function(){
+  const metrics=["final_success","auc_success","final_return","forgetting","final_success_fetch_reach","final_success_fetch_reach_tight","final_success_fetch_push","final_success_fetch_push_wide"];
+  $("replay").innerHTML="<div class='card'><h3>Replay mode: current vs mixed vs weighted (Fetch A4, 300k steps, 2 seeds)</h3><div class='controls'>Metric "+sel("rp_m",metrics,"final_success")+"</div><div id='rp_plot' class='plot'></div><div class='note'>Sampling only the trained task's data (current) causes cross-task interference; mixed and weighted replay remove it and make the schedulers almost indistinguishable (spread 0.304 → 0.010 / 0.006).</div></div><div class='card' style='margin-top:14px'><h3>Table</h3><div id='rp_tab'></div></div>";
+  const draw=()=>{const m=$("rp_m").value;const sch=["random","uniform","difficulty","learning_progress","transfer_aware","transfer_aware_static"];const modes=["current","mixed","weighted"];const mc={current:"#9aa0a6",mixed:"#2ca02c",weighted:"#1f77b4"};
+    Plotly.newPlot("rp_plot",modes.map(md=>({type:"bar",name:md,marker:{color:mc[md]},x:sch.map(nice),y:sch.map(s=>{const r=D.replay.find(x=>x.scheduler===s&&x.replay===md);return r?r[m]:null})})),lay({barmode:"group",yaxis:{title:m}}),cfg);
+    $("rp_tab").innerHTML=table(D.replay.map(r=>({scheduler:nice(r.scheduler),replay:r.replay,v:r[m]})),[{key:"scheduler"},{key:"replay"},{key:"v",label:m}]);};
+  $("rp_m").onchange=draw;draw();};
+
+/* ---------------- final comparison ---------------- */
+BUILD.final=function(){
+  const tk=["mean_success"].concat(D.b4.map(t=>"success_"+t));
+  const mk=["final_success","auc_success","final_return","forgetting","steps_to_50pct","worst_task_final_success"].concat(D.b4.map(t=>"final_success_"+t));
+  $("final").innerHTML="<div class='card'><h3>Learning curves (mean ± 95% bootstrap CI over seeds)</h3><div class='controls'>Series "+sel("fi_k",tk,"mean_success")+" "+D.schedulers.map(s=>"<label><input type='checkbox' class='fi_s' value='"+s+"' checked><span style='color:"+COL[s]+"'>"+nice(s)+"</span></label>").join("")+"</div><div id='fi_curve' class='plot' style='min-height:420px'></div><div class='note'>Meta-World suite B4 (drawer-close, door-open, reach, button-press-topdown), 400k steps, 5 seeds, weighted replay, 10 evaluation episodes per task.</div></div>"+
+  "<div class='grid g2' style='margin-top:14px'><div class='card'><h3>Per-run metric</h3><div class='controls'>Metric "+sel("fi_m",mk,"final_success")+"</div><div id='fi_bar' class='plot'></div></div><div class='card'><h3>Share of training steps per task</h3><div id='fi_alloc' class='plot'></div></div></div>"+
+  "<div class='grid g2' style='margin-top:14px'><div class='card'><h3>Online transfer estimate T̂ (mean over 25 runs)</h3><div id='fi_T' class='plot'></div><div class='note'>All entries are ≈ 0 (|T̂| ≤ 0.026): no measurable transfer between these tasks.</div></div><div class='card'><h3>Pairwise tests</h3><div class='controls'>Metric "+sel("fi_pm",["final_success","auc_success","final_return","forgetting","steps_to_50pct","worst_task_final_success"],"final_success")+"</div><div id='fi_pw'></div><div class='note'>Welch t-test and Mann-Whitney, uncorrected. 60 tests were run; none survive Bonferroni (threshold 0.0008).</div></div></div>";
+  const curve=()=>{const k=$("fi_k").value,on=[...document.querySelectorAll(".fi_s")].filter(c=>c.checked).map(c=>c.value),tr=[];
+    for(const s of on){const c=D.final_curves[s];if(!c)continue;const x=c.step.map(v=>v/1000),m=c[k];
+      tr.push({x:x.concat(x.slice().reverse()),y:m.hi.concat(m.lo.slice().reverse()),fill:"toself",fillcolor:COL[s]+"22",line:{width:0},hoverinfo:"skip",showlegend:false});
+      tr.push({x,y:m.mean,mode:"lines",name:nice(s),line:{color:COL[s],width:2}});}
+    Plotly.newPlot("fi_curve",tr,lay({xaxis:{title:"env steps (k)"},yaxis:{title:k,range:[-0.02,1.02]}}),cfg);};
+  const bars=()=>{const m=$("fi_m").value,tr=[];
+    D.schedulers.forEach((s,i)=>{const v=D.final_runs.filter(r=>r.scheduler===s).map(r=>r[m]);const ok=v.filter(x=>x!==null);
+      tr.push({type:"bar",x:[nice(s)],y:[mean(ok)],marker:{color:COL[s]},opacity:.65,showlegend:false,error_y:{type:"data",array:[std(ok)],visible:true}});
+      tr.push({type:"scatter",mode:"markers",x:v.map(()=>nice(s)),y:v,marker:{color:css("--fg"),size:6},showlegend:false,hovertemplate:"%{y:.3f}<extra>seed</extra>"});});
+    Plotly.newPlot("fi_bar",tr,lay({yaxis:{title:m},barmode:"overlay"}),cfg);};
+  const alloc=()=>{const cols=["#9ecae1","#4292c6","#fd8d3c","#d94801"];
+    Plotly.newPlot("fi_alloc",D.b4.map((t,i)=>({type:"bar",orientation:"h",name:t.replace("mw_",""),marker:{color:cols[i]},y:D.step_alloc.map(r=>nice(r.scheduler)),x:D.step_alloc.map(r=>r[t.replace("mw_","")])})),lay({barmode:"stack",xaxis:{title:"share of steps"}}),cfg);};
+  const heat=()=>{const T=D.b4.map(a=>D.b4.map(b=>{const r=D.online_T_b4.find(x=>x.task===a.replace("mw_",""));return r?r[b.replace("mw_","")]:null}));
+    Plotly.newPlot("fi_T",[{type:"heatmap",z:T,x:D.b4.map(t=>t.replace("mw_","")),y:D.b4.map(t=>t.replace("mw_","")),text:T.map(r=>r.map(f3)),texttemplate:"%{text}",colorscale:"RdBu",zmid:0,colorbar:{thickness:12}}],lay({margin:{l:120,r:20,t:30,b:60},xaxis:{title:"task whose success changed"},yaxis:{title:"task trained",autorange:"reversed"}}),cfg);};
+  const pw=()=>{const m=$("fi_pm").value;$("fi_pw").innerHTML=table(D.pairwise.filter(r=>r.metric===m).sort((a,b)=>a.welch_p-b.welch_p).map(r=>({pair:nice(r.A)+" vs "+nice(r.B),diff:r.diff_A_minus_B,lo:r.ci_lo,hi:r.ci_hi,p:r.welch_p,mw:r.mannwhitney_p,d:r.cohens_d})),[{key:"pair"},{key:"diff",label:"A − B"},{key:"lo",label:"CI low"},{key:"hi",label:"CI high"},{key:"p",label:"Welch p",cls:v=>v<0.05?"part":""},{key:"mw",label:"MW p"},{key:"d",label:"Cohen d"}]);};
+  $("fi_k").onchange=curve;document.querySelectorAll(".fi_s").forEach(c=>c.onchange=curve);$("fi_m").onchange=bars;$("fi_pm").onchange=pw;
+  curve();bars();alloc();heat();pw();};
+
+/* ---------------- ablations ---------------- */
+BUILD.ablation=function(){
+  const names={"transfer_aware (full, same seeds)":"full TA (seeds 0–2)","transfer_aware (full, all 5 seeds)":"full TA (5 seeds)","learning_progress (same seeds)":"learning-progress","difficulty (same seeds)":"hard-first","uniform (same seeds)":"uniform","random (same seeds)":"random","ta_no_transfer":"no transfer term","ta_benefit_only":"benefit only","ta_penalty_only":"penalty only","ta_no_difficulty":"no difficulty term","ta_no_lp":"no learning-progress term","transfer_aware_static":"static offline matrix"};
+  const ms=["final_success","auc_success","final_return","forgetting","steps_to_50pct","worst_task_final_success"];
+  $("ablation").innerHTML="<div class='card'><h3>Ablations of the transfer-aware scheduler (Meta-World B4, seeds 0–2, 400k steps)</h3><div class='controls'>Metric "+sel("ab_m",ms,"final_success")+"</div><div id='ab_plot' class='plot'></div><div class='note'>Bars = mean over seeds, dots = seeds. With 3 seeds all intervals are wide.</div></div><div class='card' style='margin-top:14px'><h3>Difference from the full method (same seeds)</h3><div id='ab_tab'></div><div class='note'>Removing the learning-progress term is the only change with a clear effect; removing the transfer term changes nothing.</div></div>";
+  const draw=()=>{const m=$("ab_m").value;const ref=D.ablation_cmp.map(r=>r.variant);
+    const pts={};D.ablation_runs.forEach(r=>(pts[r.scheduler]=pts[r.scheduler]||[]).push(r[m]));
+    D.final_runs.filter(r=>r.seed<3).forEach(r=>{const k=r.scheduler==="transfer_aware"?"transfer_aware (full, same seeds)":r.scheduler+" (same seeds)";(pts[k]=pts[k]||[]).push(r[m]);});
+    D.final_runs.filter(r=>r.scheduler==="transfer_aware").forEach(r=>(pts["transfer_aware (full, all 5 seeds)"]=pts["transfer_aware (full, all 5 seeds)"]||[]).push(r[m]));
+    const lab=ref.map(v=>names[v]||v);const mu=ref.map(v=>{const a=(pts[v]||[]).filter(x=>x!==null);return a.length?mean(a):null});
+    const tr=[{type:"bar",x:lab,y:mu,marker:{color:ref.map(v=>v.includes("full")?"#d62728":/same seeds/.test(v)?"#9aa0a6":"#4c78a8")},opacity:.75,showlegend:false}];
+    tr.push({type:"scatter",mode:"markers",x:ref.flatMap(v=>(pts[v]||[]).map(()=>names[v]||v)),y:ref.flatMap(v=>pts[v]||[]),marker:{color:css("--fg"),size:6},showlegend:false});
+    Plotly.newPlot("ab_plot",tr,lay({yaxis:{title:m},margin:{l:55,r:20,t:20,b:110},xaxis:{tickangle:-30}}),cfg);
+    $("ab_tab").innerHTML=table(D.ablation_vs_full.filter(r=>r.metric===m).map(r=>({v:names[r.variant]||r.variant,vm:r.variant_mean,fm:r.full_mean,d:r.diff_variant_minus_full,lo:r.ci_lo,hi:r.ci_hi,p:r.welch_p})),[{key:"v",label:"variant"},{key:"vm",label:"variant mean"},{key:"fm",label:"full mean"},{key:"d",label:"difference"},{key:"lo",label:"CI low"},{key:"hi",label:"CI high"},{key:"p",label:"Welch p (n=3)",cls:v=>v<0.05?"part":""}]);};
+  $("ab_m").onchange=draw;draw();};
+
+/* ---------------- hypotheses ---------------- */
+BUILD.hyp=function(){
+  const H=[["H1","Fewer steps to a success level","Not supported","no","Mean steps to 50% success: transfer-aware 173k (only 4 of 5 runs reach it), learning-progress 190k (5 of 5), random 214k (5 of 5); intervals overlap; nobody reaches 80%."],
+  ["H2","Less negative interference","Not supported","no","Forgetting: transfer-aware 0.160, learning-progress 0.050 (lowest)."],
+  ["H3","Online transfer estimate tracks the offline matrix","Fetch: supported · Meta-World: not supported","part","Spearman ρ 0.73 over 10 Fetch pilot runs; 0.006 over 25 Meta-World runs (offline matrix has 1 of 12 significant cells)."],
+  ["H4","The transfer term explains the gain","Not supported","no","Removing it: 0.567 → 0.567. Removing the learning-progress term: 0.567 → 0.386 (p = 0.045 uncorrected, n = 3)."]];
+  const G=[["G1","Custom SAC matches SB3 on Reach and Push","Conditional pass","part","Matches on Reach; SB3 (untuned) did not learn Push."],["G2","Transfer matrix has significant asymmetric entries","Pass with caveats","part","6 of 12 significant on Fetch; Push sources only 7–14% success; Push-target cells at the floor."],["G3","Transfer-aware beats a baseline on tuning seeds","Not supported","no","The pilot win was a replay-mode artefact."],["G4","All final runs complete","Met","ok","25 final + 18 ablation runs, 60 matrix jobs."]];
+  const row=r=>({id:r[0],what:r[1],verdict:r[2],cls:r[3],why:r[4]});
+  const cols=[{key:"id"},{key:"what",label:"statement"},{key:"verdict",cls:(v,r)=>r.cls},{key:"why",label:"evidence"}];
+  $("hyp").innerHTML="<div class='card'><h3>Hypotheses</h3>"+table(H.map(row),cols)+"</div><div class='card' style='margin-top:14px'><h3>Gates</h3>"+table(G.map(row),cols)+"</div><div class='card' style='margin-top:14px'><h3>Limitations</h3><ul><li>3–5 seeds with large seed variance; one 400k-step budget at which runs are not converged.</li><li>10 evaluation episodes per task (±0.15 binomial noise per task).</li><li>Scheduler settings are untuned; transfer measured with 3 seeds (wide intervals).</li><li>Push / Pick-place not learned within the budgets used; Fetch comparison limited to ≤ 300k steps.</li></ul></div>";};
+
+/* ---------------- figures ---------------- */
+BUILD.figures=function(){
+  $("figures").innerHTML="<div class='controls'>Filter <input type='text' id='fg_q' placeholder='e.g. transfer, ablation'></div><div class='gallery' id='fg'></div>";
+  const draw=()=>{const q=$("fg_q").value.toLowerCase();$("fg").innerHTML=D.figures.filter(f=>f.title.toLowerCase().includes(q)).map(f=>"<figure><a href='figures/"+f.file+"' target='_blank'><img loading='lazy' alt='"+f.title.replace(/'/g,"")+"' src='figures/"+f.file+"'></a><figcaption>"+f.title+"</figcaption></figure>").join("");};
+  $("fg_q").oninput=draw;draw();};
+
+show((location.hash||"#overview").slice(1) in BUILD ? (location.hash||"#overview").slice(1) : "overview");
+</script>
+</body>
+</html>
